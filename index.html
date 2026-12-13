@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Quotes">
+<meta name="theme-color" content="#f6f1e9">
+<title>Quote Catcher</title>
+<link rel="apple-touch-icon" href="icon.png">
+<style>
+  :root{
+    --bg:#f6f1e9; --card:#fffdf9; --ink:#2b2622; --soft:#7a6f66; --line:#e4dacd;
+    --accent:#6b4f3a; --accent2:#a8794f; --good:#3f7a52; --bad:#a24a3a;
+    --r:14px;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;background:var(--bg);color:var(--ink);
+    font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+  .wrap{max-width:640px;margin:0 auto;padding:12px 12px calc(16px + env(safe-area-inset-bottom))}
+  header{display:flex;align-items:center;justify-content:space-between;margin:4px 2px 10px}
+  h1{font-size:20px;margin:0;font-weight:700;letter-spacing:.2px}
+  .icon-btn{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:8px 12px;font-size:14px;color:var(--ink)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:12px;margin-bottom:10px}
+  label{font-size:12px;color:var(--soft);text-transform:uppercase;letter-spacing:.6px;display:block;margin:0 0 4px}
+  select,input[type=text],input[type=number]{width:100%;font-size:16px;padding:10px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
+  .row{display:flex;gap:8px}
+  .row>*{flex:1}
+  .page-box{flex:0 0 96px}
+  .newbook{display:none;margin-top:8px}
+  .newbook.show{display:block}
+  .newbook .row{margin-top:8px}
+  textarea{width:100%;min-height:34vh;font-size:19px;line-height:1.5;padding:12px;border:1px solid var(--line);
+    border-radius:12px;background:#fff;color:var(--ink);resize:vertical;font-family:Georgia,"Times New Roman",serif}
+  .hint{font-size:13px;color:var(--soft);margin:6px 2px 0}
+  .marks{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-top:10px}
+  .mk{height:52px;border:1px solid var(--line);border-radius:12px;background:#fff;font-size:22px;color:var(--ink);
+    display:flex;align-items:center;justify-content:center;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+  .mk.word{font-size:14px;font-weight:600}
+  .mk:active{background:#efe6da}
+  .actions{display:flex;gap:8px;margin-top:10px}
+  .btn{flex:1;height:54px;border:none;border-radius:12px;font-size:17px;font-weight:600}
+  .btn.main{background:var(--accent);color:#fff}
+  .btn.light{background:#efe6da;color:var(--ink);flex:0 0 30%}
+  .btn:disabled{opacity:.5}
+  .chips{display:flex;flex-wrap:wrap;gap:6px}
+  .chip{padding:6px 10px;border-radius:999px;border:1px solid var(--line);background:#fff;font-size:14px}
+  .chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  .tagbox{position:relative}
+  .tag-toggle{width:100%;text-align:left;font-size:16px;padding:10px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
+  .tag-list{display:none;position:absolute;left:0;right:0;top:calc(100% + 4px);background:#fff;border:1px solid var(--line);
+    border-radius:12px;max-height:260px;overflow:auto;z-index:5;box-shadow:0 8px 24px rgba(0,0,0,.08);padding:6px}
+  .tag-list.show{display:block}
+  .tag-item{display:flex;align-items:center;gap:8px;padding:8px;border-radius:8px;font-size:15px}
+  .tag-item input{width:18px;height:18px}
+  .switches{display:flex;gap:14px;flex-wrap:wrap;font-size:15px}
+  .switches label{text-transform:none;letter-spacing:0;font-size:15px;color:var(--ink);display:flex;gap:6px;align-items:center;margin:0}
+  .toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);
+    background:var(--ink);color:#fff;padding:10px 16px;border-radius:12px;font-size:15px;opacity:0;transition:opacity .25s;
+    pointer-events:none;max-width:92vw;text-align:center;z-index:20}
+  .toast.show{opacity:1}
+  .recent .item{padding:8px 0;border-top:1px solid var(--line);font-size:14px}
+  .recent .item:first-of-type{border-top:none}
+  .recent .meta{color:var(--soft);font-size:12px}
+  .panel{display:none}
+  .panel.show{display:block}
+  .edit-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-top:8px}
+  .edit-grid .mk{cursor:grab;position:relative}
+  .edit-grid .mk.off{opacity:.3;border-style:dashed}
+  .edit-grid .mk.dragging{outline:2px solid var(--accent2);z-index:3}
+  .small{font-size:13px;color:var(--soft)}
+  .queue{color:var(--bad);font-size:13px;margin-top:6px;display:none}
+  .queue.show{display:block}
+  .btn.mic{flex:0 0 30%;background:#fff;border:2px solid var(--accent);color:var(--accent);display:flex;align-items:center;justify-content:center;gap:6px}
+  .btn.mic svg{width:22px;height:22px}
+  .btn.mic.on{background:var(--bad);border-color:var(--bad);color:#fff;animation:pulse 1.4s infinite}
+  @keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(162,74,58,.45)}50%{box-shadow:0 0 0 8px rgba(162,74,58,0)}}
+  .hearing{min-height:20px;font-size:14px;color:var(--soft);font-style:italic;margin:6px 2px 0}
+  .keycard{display:none}
+  .keycard.show{display:block}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Quote Catcher</h1>
+    <button class="icon-btn" id="settingsBtn">Settings</button>
+  </header>
+
+  <!-- Settings panel -->
+  <div class="card panel" id="settingsPanel">
+    <label>Buttons</label>
+    <div class="small">Tap a button to hide or show it. Drag to move it. Changes save on their own.</div>
+    <div class="edit-grid" id="editGrid"></div>
+    <div style="height:12px"></div>
+    <label>Saving</label>
+    <div class="switches">
+      <label><input type="checkbox" id="setDoc"> Book Notes doc</label>
+      <label><input type="checkbox" id="setSheet"> Idea Log</label>
+      <label><input type="checkbox" id="setWrap"> Put “ ” around quotes in the doc</label>
+      <label><input type="checkbox" id="setTidy"> Tidy capitals and spaces on save</label>
+      <label><input type="checkbox" id="setSpoken"> Mic turns spoken "period", "comma", "quote"… into marks</label>
+    </div>
+  </div>
+
+  <!-- Key (first visit on a device) -->
+  <div class="card keycard" id="keyCard">
+    <label for="keyInput">Save key</label>
+    <div class="small" style="margin-bottom:8px">Open your Quote Catcher link that has the key in it, or paste the key here once on this device.</div>
+    <div class="row">
+      <input type="text" id="keyInput" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="qc-…">
+      <button class="btn main" id="keyBtn" style="flex:0 0 30%;height:44px">Use key</button>
+    </div>
+  </div>
+
+  <!-- Book -->
+  <div class="card">
+    <div class="row">
+      <div>
+        <label for="book">Book</label>
+        <select id="book"><option>Loading…</option></select>
+      </div>
+      <div class="page-box">
+        <label for="page">Page</label>
+        <input type="text" id="page" inputmode="numeric" placeholder="#">
+      </div>
+    </div>
+    <div class="newbook" id="newBook">
+      <input type="text" id="nbTitle" placeholder="Book title">
+      <div class="row">
+        <input type="text" id="nbAuthor" placeholder="Author (Last, First)">
+        <input type="text" id="nbYear" inputmode="numeric" placeholder="Year">
+      </div>
+      <div class="row">
+        <input type="text" id="nbIsbn" inputmode="numeric" placeholder="ISBN (optional)">
+      </div>
+    </div>
+  </div>
+
+  <!-- Quote -->
+  <div class="card">
+    <textarea id="quote" placeholder="Tap Mic and read the quote. Tap the marks below while you talk."></textarea>
+    <div class="hearing" id="hearing"></div>
+    <div class="marks" id="marks"></div>
+    <div class="actions">
+      <button class="btn mic" id="micBtn" aria-label="Start listening">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><line x1="12" y1="17" x2="12" y2="22"/></svg>
+        <span id="micLabel">Mic</span>
+      </button>
+      <button class="btn light" id="tidyBtn" style="flex:0 0 22%">Tidy</button>
+      <button class="btn main" id="saveBtn">Save &amp; next</button>
+    </div>
+    <div class="queue" id="queueNote"></div>
+  </div>
+
+  <!-- Tags -->
+  <div class="card">
+    <label>Tags (Idea Log)</label>
+    <div class="tagbox">
+      <button class="tag-toggle" id="tagToggle">Pick tags</button>
+      <div class="tag-list" id="tagList">
+        <input type="text" id="tagSearch" placeholder="Search or add a tag">
+        <div id="tagItems"></div>
+      </div>
+    </div>
+    <div class="hint">Tags stay picked for the next quote until you change them.</div>
+  </div>
+
+  <div class="card recent" id="recentCard" style="display:none">
+    <label>Saved this session</label>
+    <div id="recent"></div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ---------- Button set ---------- */
+const ALL_MARKS = [
+  {k:'period', t:'.',  ins:'.',  type:'close', cap:true},
+  {k:'comma',  t:',',  ins:',',  type:'close'},
+  {k:'q',      t:'?',  ins:'?',  type:'close', cap:true},
+  {k:'excl',   t:'!',  ins:'!',  type:'close', cap:true},
+  {k:'oquote', t:'“',  ins:'“',  type:'open'},
+  {k:'cquote', t:'”',  ins:'”',  type:'closequote'},
+  {k:'colon',  t:':',  ins:':',  type:'close'},
+  {k:'semi',   t:';',  ins:';',  type:'close'},
+  {k:'apos',   t:'’',  ins:'’',  type:'tight'},
+  {k:'dash',   t:'—',  ins:'—',  type:'tight'},
+  {k:'ellip',  t:'…',  ins:'…',  type:'close'},
+  {k:'oparen', t:'(',  ins:'(',  type:'open'},
+  {k:'cparen', t:')',  ins:')',  type:'closequote'},
+  {k:'hyphen', t:'-',  ins:'-',  type:'tight'},
+  {k:'newline',t:'New line', ins:'\n', type:'newline', word:true},
+  {k:'space',  t:'Space',ins:' ', type:'raw', word:true},
+  {k:'back',   t:'Delete', type:'back', word:true},
+  {k:'undo',   t:'Undo', type:'undo', word:true}
+];
+const DEFAULT_ORDER = ['period','comma','q','excl','oquote','cquote','colon','semi','apos','dash','ellip','newline','undo','back','oparen','cparen','hyphen','space'];
+const DEFAULT_HIDDEN = ['oparen','cparen','hyphen','space'];
+
+let S = {};            // settings from sheet
+let BOOKS = [], TAGS = [], picked = [];
+let undoStack = [];
+const $ = id => document.getElementById(id);
+const ta = $('quote');
+
+function lsGet(k, d){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch(e){ return d; } }
+function lsSet(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+
+function toast(msg, ms){
+  const t = $('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toast._t); toast._t = setTimeout(()=>t.classList.remove('show'), ms || 2200);
+}
+
+/* ---------- Talking to the Apps Script saver ---------- */
+const API_URL = 'https://script.google.com/macros/s/AKfycbwEWghhCVKwOl8DgFUf6nK86-v_8Cg-2YeASIgw3S-OlsZIlJNonUs-bwcmGa2_aP8L/exec';
+let KEY = '';
+(function readKey(){
+  const m = location.hash.match(/k=([^&]+)/);
+  if (m){ KEY = decodeURIComponent(m[1]); lsSet('qc_key', KEY); history.replaceState(null, '', location.pathname + location.search); }
+  else KEY = lsGet('qc_key', '');
+})();
+
+function api(action, extra){
+  const body = Object.assign({ action: action, key: KEY }, extra || {});
+  return fetch(API_URL, { method: 'POST', body: JSON.stringify(body) })
+    .then(r => r.json())
+    .then(j => {
+      if (!j.ok){
+        if (j.error === 'bad-key'){ lsSet('qc_key', ''); KEY = ''; $('keyCard').classList.add('show'); }
+        throw new Error(j.error || 'Save failed');
+      }
+      return j.data;
+    });
+}
+
+$('keyBtn').onclick = () => {
+  const v = $('keyInput').value.trim(); if (!v) return;
+  KEY = v; lsSet('qc_key', v); $('keyCard').classList.remove('show'); load();
+};
+
+function load(){
+  if (!KEY){ $('keyCard').classList.add('show'); $('book').innerHTML = '<option>Add your save key first</option>'; return; }
+  api('start').then(start).catch(e => toast('Could not load: ' + e.message, 5000));
+}
+load();
+
+function start(d){
+  BOOKS = d.books || []; TAGS = d.tags || []; S = d.settings || {};
+  if (!S.order) S.order = DEFAULT_ORDER.slice();
+  ALL_MARKS.forEach(m => { if (S.order.indexOf(m.k) === -1) S.order.push(m.k); });
+  if (!S.hidden) S.hidden = DEFAULT_HIDDEN.slice();
+  if (S.toDoc === undefined) S.toDoc = true;
+  if (S.toSheet === undefined) S.toSheet = true;
+  if (S.wrapQuotes === undefined) S.wrapQuotes = true;
+  if (S.tidy === undefined) S.tidy = true;
+  if (S.spoken === undefined) S.spoken = true;
+  picked = S.lastTags || [];
+  fillBooks(); renderMarks(); renderEditGrid(); renderTags(); fillSwitches();
+  ta.value = lsGet('qc_draft', '');
+  caret = ta.value.length;
+  showQueue(); flushQueue();
+}
+
+function fillBooks(selectId){
+  const sel = $('book'); sel.innerHTML = '';
+  const groups = {};
+  BOOKS.forEach(b => {
+    if (b.depth === 0 && BOOKS.some(x => x.group === b.title && x.depth > 0)) return; // group headers like "Books"
+    const g = b.group || 'Other tabs';
+    (groups[g] = groups[g] || []).push(b);
+  });
+  const order = Object.keys(groups).sort((a,b) => (a==='Books'?-1:b==='Books'?1:0));
+  order.forEach(g => {
+    const og = document.createElement('optgroup'); og.label = g;
+    groups[g].forEach(b => { const o = document.createElement('option'); o.value = b.id; o.textContent = b.title; og.appendChild(o); });
+    sel.appendChild(og);
+  });
+  const nb = document.createElement('option'); nb.value = '__new'; nb.textContent = '+ New book';
+  sel.appendChild(nb);
+  const want = selectId || S.lastBookId;
+  if (want && BOOKS.some(b => b.id === want)) sel.value = want;
+  $('newBook').classList.toggle('show', sel.value === '__new');
+}
+$('book').addEventListener('change', e => {
+  $('newBook').classList.toggle('show', e.target.value === '__new');
+  if (e.target.value !== '__new') { S.lastBookId = e.target.value; persist({lastBookId:e.target.value}); $('page').value=''; }
+});
+
+function fillSwitches(){
+  $('setDoc').checked = !!S.toDoc; $('setSheet').checked = !!S.toSheet;
+  $('setWrap').checked = !!S.wrapQuotes; $('setTidy').checked = !!S.tidy; $('setSpoken').checked = !!S.spoken;
+  [['setDoc','toDoc'],['setSheet','toSheet'],['setWrap','wrapQuotes'],['setTidy','tidy'],['setSpoken','spoken']].forEach(([id,key])=>{
+    $(id).onchange = () => { S[key] = $(id).checked; const o={}; o[key]=S[key]; persist(o); };
+  });
+}
+
+function persist(obj){ api('saveSettings', { settings: obj }).catch(()=>{}); }
+
+$('settingsBtn').onclick = () => {
+  const p = $('settingsPanel'); p.classList.toggle('show');
+  $('settingsBtn').textContent = p.classList.contains('show') ? 'Done' : 'Settings';
+};
+
+/* ---------- Punctuation buttons ---------- */
+function markByKey(k){ return ALL_MARKS.find(m => m.k === k); }
+
+function renderMarks(){
+  const box = $('marks'); box.innerHTML = '';
+  S.order.filter(k => S.hidden.indexOf(k) === -1).forEach(k => {
+    const m = markByKey(k); if (!m) return;
+    const b = document.createElement('div');
+    b.className = 'mk' + (m.word ? ' word' : ''); b.textContent = m.t; b.setAttribute('role','button');
+    // keep the keyboard open: stop the button from taking focus
+    b.addEventListener('touchstart', e => { e.preventDefault(); doMark(m); }, {passive:false});
+    b.addEventListener('mousedown', e => { e.preventDefault(); doMark(m); });
+    box.appendChild(b);
+  });
+}
+
+function doMark(m){
+  const v = ta.value;
+  let s, e;
+  if (document.activeElement === ta){ s = ta.selectionStart; e = ta.selectionEnd; }
+  else { s = e = Math.min(caret, v.length); }
+  undoStack.push({v, s, e}); if (undoStack.length > 60) undoStack.shift();
+
+  if (m.type === 'undo'){
+    undoStack.pop(); const u = undoStack.pop();
+    if (u){ ta.value = u.v; setCaret(u.s); } saveDraft(); return;
+  }
+  if (m.type === 'back'){
+    if (s !== e){ ta.value = v.slice(0,s) + v.slice(e); setCaret(s); }
+    else if (s > 0){ ta.value = v.slice(0,s-1) + v.slice(s); setCaret(s-1); }
+    saveDraft(); return;
+  }
+
+  let before = v.slice(0, s), after = v.slice(e), ins = m.ins;
+  if (m.type === 'close' || m.type === 'closequote' || m.type === 'tight' || m.type === 'newline'){
+    before = before.replace(/[ \t]+$/, '');
+  }
+  if (m.type === 'close'){
+    // dictation sometimes adds its own period; don't double up
+    before = before.replace(/[.,;:!?]$/, '');
+    ins = ins + ' ';
+    after = after.replace(/^[ \t]+/, '');
+  } else if (m.type === 'closequote'){
+    ins = ins + ' '; after = after.replace(/^[ \t]+/, '');
+  } else if (m.type === 'open'){
+    if (before && !/[\s(“]$/.test(before)) before += ' ';
+    after = after.replace(/^[ \t]+/, '');
+  } else if (m.type === 'tight'){
+    after = after.replace(/^[ \t]+/, '');
+  }
+  if (m.cap || m.type === 'newline' || m.type === 'open'){
+    after = after.replace(/^(\s*[“(]?)([a-z])/, (x,a,b) => a + b.toUpperCase());
+  }
+  ta.value = before + ins + after;
+  setCaret((before + ins).length);
+  saveDraft();
+}
+
+// Where the next words/marks go. While the Mic is on we don't focus the box,
+// so the phone keyboard stays out of the way.
+let caret = 0;
+function setCaret(pos){
+  caret = pos;
+  if (document.activeElement === ta) ta.setSelectionRange(pos, pos);
+}
+['click','keyup','select','input'].forEach(ev => ta.addEventListener(ev, () => { caret = ta.selectionEnd; }));
+
+ta.addEventListener('input', saveDraft);
+
+/* ---------- Mic (speech to text in the page) ---------- */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null, listening = false;
+if (!SR){ $('micBtn').style.display = 'none'; }
+
+$('micBtn').addEventListener('click', () => listening ? stopMic() : startMic());
+
+function startMic(){
+  if (!SR) return;
+  if (document.activeElement === ta){ caret = ta.selectionEnd; ta.blur(); }
+  else caret = ta.value.length;
+  listening = true; setMicUi();
+  runRec();
+}
+function runRec(){
+  rec = new SR();
+  rec.lang = 'en-US';
+  rec.continuous = true;
+  rec.interimResults = true;
+  rec.onresult = ev => {
+    let interim = '';
+    for (let i = ev.resultIndex; i < ev.results.length; i++){
+      const r = ev.results[i];
+      if (r.isFinal) insertSpoken(r[0].transcript);
+      else interim += r[0].transcript;
+    }
+    $('hearing').textContent = interim ? 'Hearing: ' + interim : '';
+  };
+  rec.onerror = ev => {
+    if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed'){
+      listening = false; setMicUi();
+      toast('Microphone is blocked. Allow the mic for this site in your browser settings.', 6000);
+    }
+  };
+  rec.onend = () => { $('hearing').textContent = ''; if (listening) setTimeout(() => { if (listening) runRec(); }, 250); };
+  try { rec.start(); } catch(e){}
+}
+function stopMic(){
+  listening = false; setMicUi();
+  if (rec){ try { rec.stop(); } catch(e){} }
+  $('hearing').textContent = '';
+}
+function setMicUi(){
+  $('micBtn').classList.toggle('on', listening);
+  $('micLabel').textContent = listening ? 'Stop' : 'Mic';
+}
+
+const SPOKEN = [
+  [/\s*\b(new paragraph|new line|next line)\b\s*/gi, '\n'],
+  [/\s*\b(question mark)\b/gi, '?'],
+  [/\s*\b(exclamation (point|mark))\b/gi, '!'],
+  [/\s*\b(semicolon|semi colon)\b/gi, ';'],
+  [/\s*\b(colon)\b/gi, ':'],
+  [/\s*\b(full stop|period)\b/gi, '.'],
+  [/\s*\b(comma)\b/gi, ','],
+  [/\s*\b(ellipsis|dot dot dot)\b/gi, '…'],
+  [/\s*\b(em dash|dash)\b\s*/gi, '—'],
+  [/\b(open quote|begin quote|quote)\b\s*/gi, '“'],
+  [/\s*\b(close quote|end quote|unquote)\b/gi, '”']
+];
+function spokenToMarks(t){
+  // close quote first so "end quote" isn't read as "quote"
+  t = t.replace(SPOKEN[10][0], SPOKEN[10][1]);
+  SPOKEN.slice(0, 10).forEach(([re, mark]) => { t = t.replace(re, mark); });
+  return t.replace(/([.,;:!?…”])(?=[A-Za-z“])/g, '$1 ');
+}
+
+function insertSpoken(raw){
+  let t = raw.trim();
+  if (!t) return;
+  if (S.spoken) t = spokenToMarks(t);
+  const v = ta.value;
+  const pos = Math.min(caret, v.length);
+  let before = v.slice(0, pos), after = v.slice(pos);
+  const startsWithMark = /^[.,;:!?…”)\n—]/.test(t);
+  if (before && !/[\s“(—\n]$/.test(before) && !startsWithMark) before += ' ';
+  if (startsWithMark) before = before.replace(/[ \t]+$/, '');
+  if (!before.trim() || /([.!?…]["”]?\s*|\n|“)$/.test(before)) t = t.charAt(0).toUpperCase() + t.slice(1);
+  if (after && !/^[\s.,;:!?…”)]/.test(after)) t += ' ';
+  undoStack.push({ v: v, s: pos, e: pos });
+  ta.value = before + t + after;
+  caret = (before + t).length;
+  saveDraft();
+  ta.scrollTop = ta.scrollHeight;
+}
+function saveDraft(){ lsSet('qc_draft', ta.value); }
+
+/* ---------- Tidy ---------- */
+function tidy(t){
+  t = t.replace(/[ \t]+/g, ' ')
+       .replace(/ +([.,;:!?…”’)])/g, '$1')
+       .replace(/([“(]) +/g, '$1')
+       .replace(/([.,;:!?])(?=[A-Za-z“])/g, '$1 ')
+       .replace(/\bi\b/g, 'I')
+       .replace(/ *\n */g, '\n')
+       .trim();
+  t = t.replace(/(^|[.!?…]\s+|\n|“)([a-z])/g, (x,a,b) => a + b.toUpperCase());
+  return t;
+}
+$('tidyBtn').onclick = () => { undoStack.push({v:ta.value,s:0,e:0}); ta.value = tidy(ta.value); saveDraft(); };
+
+/* ---------- Tags (multi-select dropdown) ---------- */
+function renderTags(){
+  const q = $('tagSearch').value.trim().toLowerCase();
+  const box = $('tagItems'); box.innerHTML = '';
+  const list = TAGS.filter(t => !q || t.toLowerCase().indexOf(q) > -1);
+  list.forEach(t => {
+    const row = document.createElement('label'); row.className = 'tag-item';
+    const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = picked.indexOf(t) > -1;
+    cb.onchange = () => { if (cb.checked) picked.push(t); else picked = picked.filter(x => x !== t); updateTagLabel(); };
+    row.appendChild(cb); row.appendChild(document.createTextNode(t)); box.appendChild(row);
+  });
+  if (q && TAGS.map(t=>t.toLowerCase()).indexOf(q.replace(/\s+/g,'-')) === -1){
+    const add = document.createElement('div'); add.className = 'tag-item'; add.style.color = 'var(--accent)';
+    add.textContent = '+ Add new tag "' + q.replace(/\s+/g,'-') + '"';
+    add.onclick = () => api('addTag', { tag: q }).then(list => {
+      TAGS = list; const nt = q.replace(/\s+/g,'-'); if (picked.indexOf(nt) === -1) picked.push(nt);
+      $('tagSearch').value = ''; renderTags(); toast('Tag added');
+    }).catch(e => toast('Could not add tag: ' + e.message, 4000));
+    box.appendChild(add);
+  }
+  updateTagLabel();
+}
+function updateTagLabel(){ $('tagToggle').textContent = picked.length ? picked.join(', ') : 'Pick tags'; }
+$('tagToggle').onclick = () => $('tagList').classList.toggle('show');
+$('tagSearch').oninput = renderTags;
+document.addEventListener('click', e => { if (!e.target.closest('.tagbox')) $('tagList').classList.remove('show'); });
+
+/* ---------- Save ---------- */
+$('saveBtn').onclick = saveNow;
+
+function saveNow(){
+  let text = ta.value.trim();
+  if (!text){ toast('Nothing to save yet'); return; }
+  if (S.tidy) text = tidy(text);
+  const sel = $('book').value;
+  const isNew = sel === '__new';
+  const book = BOOKS.find(b => b.id === sel);
+  const payload = {
+    tabId: isNew ? null : sel,
+    isNewBook: isNew,
+    bookTitle: isNew ? $('nbTitle').value.trim() : (book ? book.title : ''),
+    author: isNew ? $('nbAuthor').value.trim() : '',
+    year: isNew ? $('nbYear').value.trim() : '',
+    isbn: isNew ? $('nbIsbn').value.trim() : '',
+    page: $('page').value.trim(),
+    text: text,
+    tags: picked.slice(),
+    toDoc: !!S.toDoc, toSheet: !!S.toSheet, wrapQuotes: !!S.wrapQuotes
+  };
+  if (isNew && !payload.bookTitle){ toast('Type the book title first'); $('nbTitle').focus(); return; }
+  if (!payload.toDoc && !payload.toSheet){ toast('Turn on a place to save in Settings'); return; }
+
+  $('saveBtn').disabled = true;
+  persist({lastTags: picked});
+  stopMic();
+  api('save', { payload: payload })
+    .then(res => {
+      $('saveBtn').disabled = false;
+      afterSave(payload, res);
+    })
+    .catch(err => {
+      $('saveBtn').disabled = false;
+      if (!KEY){ toast('Add your save key first', 4000); return; }
+      const q = lsGet('qc_queue', []); q.push(payload); lsSet('qc_queue', q);
+      clearBox(); showQueue();
+      toast('Could not save (' + err.message + '). Kept on this device and will retry.', 5000);
+    });
+}
+
+function afterSave(payload, res){
+  if (res.newTab){
+    BOOKS.push({id: res.newTab.id, title: res.newTab.title, group: 'Books', depth: 1});
+    S.lastBookId = res.newTab.id; persist({lastBookId: res.newTab.id});
+    fillBooks(res.newTab.id);
+    ['nbTitle','nbAuthor','nbYear','nbIsbn'].forEach(id => $(id).value = '');
+  }
+  addRecent(payload, res);
+  clearBox();
+  if (res.warnings && res.warnings.length) toast(res.warnings[0], 6000);
+  else toast('Saved. Ready for the next quote.');
+}
+
+function clearBox(){ ta.value = ''; caret = 0; undoStack = []; saveDraft(); }
+
+function addRecent(p, res){
+  $('recentCard').style.display = 'block';
+  const d = document.createElement('div'); d.className = 'item';
+  const where = [res.doc, res.sheet].filter(Boolean).join(' · ');
+  d.innerHTML = '<div></div><div class="meta"></div>';
+  d.firstChild.textContent = p.text.length > 140 ? p.text.slice(0,140) + '…' : p.text;
+  d.lastChild.textContent = p.bookTitle + (p.page ? ', p. ' + p.page : '') + (where ? ' · ' + where : '');
+  $('recent').prepend(d);
+}
+
+/* ---------- Offline / failed-save queue ---------- */
+function showQueue(){
+  const q = lsGet('qc_queue', []);
+  $('queueNote').classList.toggle('show', q.length > 0);
+  $('queueNote').textContent = q.length + ' quote' + (q.length === 1 ? '' : 's') + ' waiting to save. They will retry automatically.';
+}
+function flushQueue(){
+  const q = lsGet('qc_queue', []);
+  if (!q.length) return;
+  if (!KEY || flushQueue.busy) return;
+  flushQueue.busy = true;
+  const item = q[0];
+  api('save', { payload: item }).then(res => {
+    flushQueue.busy = false;
+    const rest = lsGet('qc_queue', []).slice(1); lsSet('qc_queue', rest);
+    addRecent(item, res); showQueue(); flushQueue();
+  }).catch(()=>{ flushQueue.busy = false; });
+}
+setInterval(flushQueue, 60000);
+
+/* ---------- Edit buttons (tap to hide/show, drag to move) ---------- */
+function renderEditGrid(){
+  const g = $('editGrid'); g.innerHTML = '';
+  S.order.forEach(k => {
+    const m = markByKey(k); if (!m) return;
+    const b = document.createElement('div');
+    b.className = 'mk' + (m.word ? ' word' : '') + (S.hidden.indexOf(k) > -1 ? ' off' : '');
+    b.textContent = m.t; b.dataset.k = k;
+    g.appendChild(b);
+  });
+}
+(function setupDrag(){
+  const g = $('editGrid');
+  let drag = null, startX = 0, startY = 0, moved = false;
+  g.addEventListener('pointerdown', e => {
+    const el = e.target.closest('.mk'); if (!el) return;
+    drag = el; moved = false; startX = e.clientX; startY = e.clientY;
+    el.setPointerCapture(e.pointerId);
+  });
+  g.addEventListener('pointermove', e => {
+    if (!drag) return;
+    if (!moved && Math.hypot(e.clientX-startX, e.clientY-startY) < 8) return;
+    moved = true; drag.classList.add('dragging'); e.preventDefault();
+    const over = document.elementFromPoint(e.clientX, e.clientY);
+    const tgt = over && over.closest('#editGrid .mk');
+    if (tgt && tgt !== drag){
+      const kids = [...g.children];
+      if (kids.indexOf(tgt) > kids.indexOf(drag)) tgt.after(drag); else tgt.before(drag);
+    }
+  });
+  const end = () => {
+    if (!drag) return;
+    const k = drag.dataset.k;
+    drag.classList.remove('dragging');
+    if (!moved){
+      const i = S.hidden.indexOf(k);
+      if (i > -1) S.hidden.splice(i,1); else S.hidden.push(k);
+      drag.classList.toggle('off');
+    }
+    S.order = [...g.children].map(c => c.dataset.k);
+    drag = null;
+    renderMarks(); persist({order: S.order, hidden: S.hidden});
+  };
+  g.addEventListener('pointerup', end);
+  g.addEventListener('pointercancel', end);
+  g.style.touchAction = 'none';
+})();
+</script>
+</body>
+</html>

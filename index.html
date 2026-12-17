@@ -76,6 +76,21 @@
   .btn.mic.on{background:var(--bad);border-color:var(--bad);color:#fff;animation:pulse 1.4s infinite}
   @keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(162,74,58,.45)}50%{box-shadow:0 0 0 8px rgba(162,74,58,0)}}
   .hearing{min-height:20px;font-size:14px;color:var(--soft);font-style:italic;margin:6px 2px 0}
+  .counts{display:flex;justify-content:space-between;flex-wrap:wrap;gap:2px 12px;font-size:14px;color:var(--soft);margin:6px 2px 0}
+  .counts b{color:var(--ink)}
+  .warn{color:var(--bad);font-size:14px;margin:4px 2px 0}
+  .warn:empty{display:none}
+  .rights-toggle{width:100%;display:flex;justify-content:space-between;align-items:center;gap:10px;text-align:left;background:none;border:none;padding:0;font:inherit;color:var(--ink)}
+  .rights-toggle label{margin:0 0 2px;pointer-events:none}
+  .rights-sum{font-size:15px}
+  .chev{flex:none;width:20px;height:20px;color:var(--soft);transition:transform .2s}
+  .rights-toggle[aria-expanded=true] .chev{transform:rotate(180deg)}
+  .rights-body{display:none;margin-top:12px}
+  .rights-body.show{display:block}
+  .rights-body .row{margin-bottom:10px}
+  .rights-body .full{margin-bottom:10px}
+  .rights-body textarea{min-height:92px;font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding:10px;border-radius:10px}
+  .linkline a{color:var(--accent);font-size:14px}
   .keycard{display:none}
   .keycard.show{display:block}
 </style>
@@ -100,6 +115,7 @@
       <label><input type="checkbox" id="setWrap"> Put “ ” around quotes in the doc</label>
       <label><input type="checkbox" id="setTidy"> Tidy capitals and spaces on save</label>
       <label><input type="checkbox" id="setSpoken"> Mic turns spoken "period", "comma", "quote"… into marks</label>
+      <label><input type="checkbox" id="setWords"> Add the word count after each quote in the doc</label>
     </div>
   </div>
 
@@ -137,9 +153,34 @@
     </div>
   </div>
 
+  <!-- Copyright rules for the picked book -->
+  <div class="card" id="rightsCard">
+    <button class="rights-toggle" id="rightsToggle" aria-expanded="false" aria-controls="rightsBody">
+      <span><label>Copyright</label><span class="rights-sum" id="rightsSum">Not checked yet</span></span>
+      <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+    </button>
+    <div class="rights-body" id="rightsBody">
+      <div class="row">
+        <div><label for="rStatus">Status</label><select id="rStatus"></select></div>
+        <div><label for="rPermission">Permission</label><select id="rPermission"></select></div>
+      </div>
+      <div class="row">
+        <div><label for="rMaxQuote">Max words per quote</label><input type="text" id="rMaxQuote" inputmode="numeric" placeholder="No limit entered"></div>
+        <div><label for="rMaxTotal">Max words total</label><input type="text" id="rMaxTotal" inputmode="numeric" placeholder="No limit entered"></div>
+      </div>
+      <div class="full"><label for="rHolder">Copyright holder</label><input type="text" id="rHolder" placeholder="From the copyright page"></div>
+      <div class="full"><label for="rRules">Rules and restrictions</label><textarea id="rRules" placeholder="What the copyright page or the publisher's permissions page says"></textarea></div>
+      <div class="full" style="margin-bottom:4px"><label for="rLink">Permissions page link</label><input type="text" id="rLink" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="https://"></div>
+      <div class="linkline" id="rOpen"></div>
+      <div class="hint">Saves when you tap off a box. Limits are the ones you enter. U.S. law doesn't set a word count that is always safe, so check the publisher's rules before you share or publish quotes.</div>
+    </div>
+  </div>
+
   <!-- Quote -->
   <div class="card">
     <textarea id="quote" placeholder="Tap Mic and read the quote. Tap the marks below while you talk."></textarea>
+    <div class="counts" aria-live="off"><span id="wordCount"></span><span id="bookCount"></span></div>
+    <div class="warn" id="limitWarn" role="status"></div>
     <div class="hearing" id="hearing"></div>
     <div class="marks" id="marks"></div>
     <div class="actions">
@@ -200,6 +241,8 @@ const DEFAULT_HIDDEN = ['oparen','cparen','hyphen','space'];
 
 let S = {};            // settings from sheet
 let BOOKS = [], TAGS = [], picked = [];
+let RIGHTS = {};       // copyright rules + words used so far, by book title
+let newRights = {};    // rules typed for a book that isn't saved yet
 let undoStack = [];
 const $ = id => document.getElementById(id);
 const ta = $('quote');
@@ -246,7 +289,7 @@ function load(){
 load();
 
 function start(d){
-  BOOKS = d.books || []; TAGS = d.tags || []; S = d.settings || {};
+  BOOKS = d.books || []; TAGS = d.tags || []; S = d.settings || {}; RIGHTS = d.rights || {};
   if (!S.order) S.order = DEFAULT_ORDER.slice();
   ALL_MARKS.forEach(m => { if (S.order.indexOf(m.k) === -1) S.order.push(m.k); });
   if (!S.hidden) S.hidden = DEFAULT_HIDDEN.slice();
@@ -255,11 +298,13 @@ function start(d){
   if (S.wrapQuotes === undefined) S.wrapQuotes = true;
   if (S.tidy === undefined) S.tidy = true;
   if (S.spoken === undefined) S.spoken = true;
+  if (S.wordsInDoc === undefined) S.wordsInDoc = false;
   picked = S.lastTags || [];
   fillBooks(); renderMarks(); renderEditGrid(); renderTags(); fillSwitches();
   ta.value = lsGet('qc_draft', '');
   caret = ta.value.length;
-  showQueue(); flushQueue();
+  showCounts();
+  showQueue(); flushQueue(); flushRights();
 }
 
 function fillBooks(selectId){
@@ -281,16 +326,18 @@ function fillBooks(selectId){
   const want = selectId || S.lastBookId;
   if (want && BOOKS.some(b => b.id === want)) sel.value = want;
   $('newBook').classList.toggle('show', sel.value === '__new');
+  showRights();
 }
 $('book').addEventListener('change', e => {
   $('newBook').classList.toggle('show', e.target.value === '__new');
   if (e.target.value !== '__new') { S.lastBookId = e.target.value; persist({lastBookId:e.target.value}); $('page').value=''; }
+  showRights();
 });
 
 function fillSwitches(){
   $('setDoc').checked = !!S.toDoc; $('setSheet').checked = !!S.toSheet;
-  $('setWrap').checked = !!S.wrapQuotes; $('setTidy').checked = !!S.tidy; $('setSpoken').checked = !!S.spoken;
-  [['setDoc','toDoc'],['setSheet','toSheet'],['setWrap','wrapQuotes'],['setTidy','tidy'],['setSpoken','spoken']].forEach(([id,key])=>{
+  $('setWrap').checked = !!S.wrapQuotes; $('setTidy').checked = !!S.tidy; $('setSpoken').checked = !!S.spoken; $('setWords').checked = !!S.wordsInDoc;
+  [['setDoc','toDoc'],['setSheet','toSheet'],['setWrap','wrapQuotes'],['setTidy','tidy'],['setSpoken','spoken'],['setWords','wordsInDoc']].forEach(([id,key])=>{
     $(id).onchange = () => { S[key] = $(id).checked; const o={}; o[key]=S[key]; persist(o); };
   });
 }
@@ -301,6 +348,118 @@ $('settingsBtn').onclick = () => {
   const p = $('settingsPanel'); p.classList.toggle('show');
   $('settingsBtn').textContent = p.classList.contains('show') ? 'Done' : 'Settings';
 };
+
+/* ---------- Word count ---------- */
+// Same rule as the sheet: spaces and dashes split words.
+function wordCount(t){
+  const c = String(t || '').replace(/[\s—–…]+/g, ' ').trim();
+  return c ? c.split(' ').length : 0;
+}
+const nWords = n => n.toLocaleString() + (n === 1 ? ' word' : ' words');
+
+function showCounts(){
+  const n = wordCount(ta.value), r = currentRights();
+  const maxQ = Number(r.maxQuote) || 0, maxT = Number(r.maxTotal) || 0;
+  const used = r.words || 0, quotes = r.quotes || 0;
+  $('wordCount').innerHTML = '<b></b><span></span>';
+  $('wordCount').firstChild.textContent = maxQ ? n.toLocaleString() + ' of ' + nWords(maxQ) : nWords(n);
+  $('wordCount').lastChild.textContent = n >= 40 ? ' · APA block quote (40+)' : '';
+  $('bookCount').textContent = quotes || maxT
+    ? 'This book: ' + (maxT ? used.toLocaleString() + ' of ' + nWords(maxT) : nWords(used)) + ' in ' + quotes + (quotes === 1 ? ' quote' : ' quotes')
+    : '';
+  const w = [];
+  if (r.permission === 'Denied') w.push('Permission was denied for this book.');
+  if (maxQ && n > maxQ) w.push('This quote is ' + nWords(n - maxQ) + ' over the limit you entered.');
+  if (maxT && used + n > maxT) w.push((n ? 'With this quote, the book is ' : 'This book is ') + nWords(used + n - maxT) + ' over the total you entered.');
+  $('limitWarn').textContent = w.join(' ');
+}
+
+/* ---------- Copyright rules (one set per book, saved in the Quote Rights tab) ---------- */
+const STATUS = ['Not checked yet','In copyright','Public domain','Open license (Creative Commons)','Not sure'];
+const PERMISSION = ['Not decided yet','Not needed','Need to ask','Asked, waiting','Granted','Denied'];
+const R_FIELDS = { rStatus:'status', rPermission:'permission', rMaxQuote:'maxQuote', rMaxTotal:'maxTotal', rHolder:'holder', rRules:'rules', rLink:'link' };
+[['rStatus', STATUS], ['rPermission', PERMISSION]].forEach(([id, list]) => {
+  list.forEach(t => { const o = document.createElement('option'); o.textContent = o.value = t; $(id).appendChild(o); });
+});
+
+function currentTitle(){ const b = BOOKS.find(x => x.id === $('book').value); return b ? b.title : ''; }
+function currentRights(){
+  if ($('book').value === '__new') return newRights;
+  const t = currentTitle();
+  return Object.assign({}, RIGHTS[t], lsGet('qc_rights', {})[t]);
+}
+
+function showRights(){
+  const r = currentRights();
+  Object.keys(R_FIELDS).forEach(id => {
+    const v = r[R_FIELDS[id]], el = $(id);
+    const val = v === undefined || v === null ? '' : String(v);
+    if (el.tagName === 'SELECT'){
+      const first = id === 'rStatus' ? STATUS[0] : PERMISSION[0];
+      // keep wording typed straight into the sheet
+      if (val && ![...el.options].some(o => o.value === val)){ const o = document.createElement('option'); o.textContent = o.value = val; el.appendChild(o); }
+      el.value = val || first;
+    } else el.value = val;
+  });
+  rightsSummary(r); showCounts();
+}
+function rightsSummary(r){
+  const bits = [r.status || STATUS[0]];
+  if (r.permission && r.permission !== PERMISSION[0]) bits.push('Permission: ' + r.permission.toLowerCase());
+  if (r.maxQuote) bits.push('Up to ' + nWords(Number(r.maxQuote)) + ' a quote');
+  if (r.maxTotal) bits.push(nWords(Number(r.maxTotal)) + ' total');
+  if (r.rules) bits.push('Has rules');
+  $('rightsSum').textContent = bits.join(' · ');
+  const box = $('rOpen'); box.innerHTML = '';
+  if (/^https?:\/\//i.test(r.link || '')){
+    const a = document.createElement('a'); a.href = r.link; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Open permissions page'; box.appendChild(a);
+  }
+}
+$('rightsToggle').onclick = () => {
+  const open = $('rightsBody').classList.toggle('show');
+  $('rightsToggle').setAttribute('aria-expanded', open);
+};
+
+Object.keys(R_FIELDS).forEach(id => $(id).addEventListener('change', () => {
+  const f = R_FIELDS[id], el = $(id);
+  let v = el.value.trim();
+  if (f === 'maxQuote' || f === 'maxTotal'){ v = v.replace(/[^0-9]/g, ''); v = v && Number(v) ? Number(v) : ''; }
+  if (f === 'link' && v && !/^https?:\/\//i.test(v)) v = 'https://' + v;
+  el.value = v;
+  if ($('book').value === '__new'){ newRights[f] = v; }   // goes with the first quote
+  else {
+    const t = currentTitle(); if (!t) return;
+    const wait = lsGet('qc_rights', {});
+    (wait[t] = wait[t] || {})[f] = v; lsSet('qc_rights', wait);
+    (RIGHTS[t] = RIGHTS[t] || {})[f] = v;
+    flushRights(true);
+  }
+  rightsSummary(currentRights()); showCounts();
+}));
+
+// Changes wait on this device until the sheet has them, so a bad signal doesn't lose anything.
+function flushRights(tell){
+  if (tell) flushRights.tell = true;
+  const wait = lsGet('qc_rights', {}), t = Object.keys(wait)[0];
+  if (!t || !KEY || flushRights.busy) return;
+  flushRights.busy = true;
+  const sent = wait[t];
+  api('saveRights', { title: t, rights: sent }).then(r => {
+    flushRights.busy = false;
+    const now = lsGet('qc_rights', {}), left = now[t] || {};
+    Object.keys(sent).forEach(k => { if (left[k] === sent[k]) delete left[k]; });
+    if (Object.keys(left).length) now[t] = left; else delete now[t];
+    lsSet('qc_rights', now);
+    RIGHTS[t] = Object.assign({}, r, left);
+    if (t === currentTitle()){ rightsSummary(currentRights()); showCounts(); }
+    if (Object.keys(now).length) flushRights();
+    else if (flushRights.tell){ flushRights.tell = false; toast('Copyright details saved'); }
+  }).catch(() => {
+    flushRights.busy = false;
+    if (flushRights.tell){ flushRights.tell = false; toast('Could not save the copyright details yet. Kept on this device and will retry.', 5000); }
+  });
+}
+setInterval(flushRights, 60000);
 
 /* ---------- Punctuation buttons ---------- */
 function markByKey(k){ return ALL_MARKS.find(m => m.k === k); }
@@ -456,7 +615,7 @@ function insertSpoken(raw){
   saveDraft();
   ta.scrollTop = ta.scrollHeight;
 }
-function saveDraft(){ lsSet('qc_draft', ta.value); }
+function saveDraft(){ lsSet('qc_draft', ta.value); showCounts(); }
 
 /* ---------- Tidy ---------- */
 function tidy(t){
@@ -519,7 +678,9 @@ function saveNow(){
     page: $('page').value.trim(),
     text: text,
     tags: picked.slice(),
-    toDoc: !!S.toDoc, toSheet: !!S.toSheet, wrapQuotes: !!S.wrapQuotes
+    toDoc: !!S.toDoc, toSheet: !!S.toSheet, wrapQuotes: !!S.wrapQuotes,
+    wordsInDoc: !!S.wordsInDoc,
+    rights: isNew && Object.keys(newRights).length ? Object.assign({}, newRights) : null
   };
   if (isNew && !payload.bookTitle){ toast('Type the book title first'); $('nbTitle').focus(); return; }
   if (!payload.toDoc && !payload.toSheet){ toast('Turn on a place to save in Settings'); return; }
@@ -536,12 +697,15 @@ function saveNow(){
       $('saveBtn').disabled = false;
       if (!KEY){ toast('Add your save key first', 4000); return; }
       const q = lsGet('qc_queue', []); q.push(payload); lsSet('qc_queue', q);
-      clearBox(); showQueue();
+      if (isNew) newRights = {};
+      clearBox(); showQueue(); showRights();
       toast('Could not save (' + err.message + '). Kept on this device and will retry.', 5000);
     });
 }
 
 function afterSave(payload, res){
+  if (payload.isNewBook) newRights = {};
+  if (res.rights) RIGHTS[payload.bookTitle] = res.rights;
   if (res.newTab){
     BOOKS.push({id: res.newTab.id, title: res.newTab.title, group: 'Books', depth: 1});
     S.lastBookId = res.newTab.id; persist({lastBookId: res.newTab.id});
@@ -549,7 +713,7 @@ function afterSave(payload, res){
     ['nbTitle','nbAuthor','nbYear','nbIsbn'].forEach(id => $(id).value = '');
   }
   addRecent(payload, res);
-  clearBox();
+  clearBox(); showRights();
   if (res.warnings && res.warnings.length) toast(res.warnings[0], 6000);
   else toast('Saved. Ready for the next quote.');
 }
@@ -562,7 +726,7 @@ function addRecent(p, res){
   const where = [res.doc, res.sheet].filter(Boolean).join(' · ');
   d.innerHTML = '<div></div><div class="meta"></div>';
   d.firstChild.textContent = p.text.length > 140 ? p.text.slice(0,140) + '…' : p.text;
-  d.lastChild.textContent = p.bookTitle + (p.page ? ', p. ' + p.page : '') + (where ? ' · ' + where : '');
+  d.lastChild.textContent = nWords(wordCount(p.text)) + ' · ' + p.bookTitle + (p.page ? ', p. ' + p.page : '') + (where ? ' · ' + where : '');
   $('recent').prepend(d);
 }
 
@@ -581,7 +745,8 @@ function flushQueue(){
   api('save', { payload: item }).then(res => {
     flushQueue.busy = false;
     const rest = lsGet('qc_queue', []).slice(1); lsSet('qc_queue', rest);
-    addRecent(item, res); showQueue(); flushQueue();
+    if (res.rights) RIGHTS[item.bookTitle] = res.rights;
+    addRecent(item, res); showQueue(); showRights(); flushQueue();
   }).catch(()=>{ flushQueue.busy = false; });
 }
 setInterval(flushQueue, 60000);
